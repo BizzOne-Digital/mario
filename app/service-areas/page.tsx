@@ -8,32 +8,38 @@ import { SectionReveal } from "@/components/SectionReveal";
 import { BUSINESS } from "@/lib/constants";
 import { getPublishedServices, getSettings } from "@/lib/data";
 import { PAGE_IMAGES } from "@/lib/media";
+import { getPageContent, pageMetadata } from "@/lib/page-content";
 import { AREA_BLURBS, AREAS } from "@/lib/site-content";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata("service-areas", {
   title: "Service Areas",
   description:
     "Express Glass serves Riverside, Corona, and surrounding Southern California communities with mobile residential and commercial glass service.",
-};
+});
+}
 
 export default async function ServiceAreasPage() {
   const [settings, services] = await Promise.all([getSettings(), getPublishedServices()]);
   const areas = settings.serviceAreas?.length ? settings.serviceAreas : AREAS;
   const imgs = PAGE_IMAGES.serviceAreas;
+  const content = await getPageContent("service-areas");
   const featuredAreas = areas.filter((a) => AREA_BLURBS[a]);
   const otherAreas = areas.filter((a) => !AREA_BLURBS[a]);
 
   return (
     <main>
       <PageHero
-        image={imgs.hero}
-        imageAlt="Southern California glass service area"
-        eyebrow="Coverage"
-        title="Service Areas"
-        subtitle={
+        image={content.image("hero", "image", imgs.hero)}
+        imageAlt={content.text("hero", "imageAlt")}
+        eyebrow={content.text("hero", "eyebrow")}
+        title={content.text("hero", "heading")}
+        subtitle={content.text(
+          "hero",
+          "subheading",
           settings.mobileServiceNotice ||
-          "Mobile residential and commercial glass service available across our service area."
-        }
+            "Mobile residential and commercial glass service available across our service area.",
+        )}
         ctas={[
           { href: "/contact", label: "Request Estimate" },
           { href: "/contact", label: "Contact", variant: "secondary" },

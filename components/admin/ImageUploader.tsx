@@ -5,6 +5,41 @@ import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/admin-client";
 import { useToast } from "@/components/admin/Toast";
 
+const UPLOAD_PREFIX = "/api/uploads/";
+
+/** Deletes the MongoDB-stored binary when an /api/uploads/** image is replaced or removed. */
+async function deleteStoredImage(url: string) {
+  if (!url.startsWith(UPLOAD_PREFIX)) return;
+  try {
+    await adminFetch(`/api/upload?url=${encodeURIComponent(url)}`, { method: "DELETE" });
+  } catch {
+    /* best effort: a leftover file is harmless */
+  }
+}
+
+// Vercel rejects request bodies over ~4.5MB, so larger photos are shrunk in the browser first.
+const SAFE_UPLOAD_BYTES = 3.5 * 1024 * 1024;
+
+export async function shrinkIfNeeded(file: File): Promise<File> {
+  if (file.size <= SAFE_UPLOAD_BYTES || file.type === "image/gif") return file;
+  const bitmap = await createImageBitmap(file);
+  let scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (blob && blob.size <= SAFE_UPLOAD_BYTES) {
+      bitmap.close();
+      return new File([blob], file.name.replace(/.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+    }
+    scale *= 0.75;
+  }
+  bitmap.close();
+  throw new Error("Image is too large. Please choose a smaller photo.");
+}
+
 interface UploadResponse {
   asset?: {
     url?: string;
@@ -17,7 +52,7 @@ interface UploadResponse {
 export function ImageUploader({
   value,
   alt = "",
-  folder = "general",
+  folder = "misc",
   label = "Image",
   onChange,
   onAltChange,
@@ -38,16 +73,19 @@ export function ImageUploader({
     setUploading(true);
     try {
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", await shrinkIfNeeded(file));
       form.append("folder", folder);
       form.append("alt", alt);
       const data = await adminFetch<UploadResponse>("/api/upload", {
         method: "POST",
         body: form,
       });
-      const url = data.asset?.url || data.asset?.webpUrl || data.url || "";
+      const url = data.url || data.asset?.url || "";
       if (!url) throw new Error("Upload succeeded but no URL returned");
+      const previous = value;
       onChange(url);
+      // Replaced image is no longer needed: free the stored binary.
+      if (previous && previous !== url) void deleteStoredImage(previous);
       if (onAltChange && data.asset?.alt) onAltChange(data.asset.alt);
       toast.success("Image uploaded");
     } catch (err) {
@@ -69,7 +107,10 @@ export function ImageUploader({
         {value ? (
           <button
             type="button"
-            onClick={() => onChange("")}
+            onClick={() => {
+              void deleteStoredImage(value);
+              onChange("");
+            }}
             className="inline-flex items-center gap-1 text-xs text-rose-300 hover:text-rose-200"
           >
             <Trash2 className="h-3.5 w-3.5" />

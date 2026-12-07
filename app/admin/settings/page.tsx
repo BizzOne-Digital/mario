@@ -185,19 +185,19 @@ export default function AdminSettingsPage() {
         <ImageUploader
           label="Logo"
           value={settings.logo}
-          folder="branding"
+          folder="misc"
           onChange={(url) => patch("logo", url)}
         />
         <ImageUploader
           label="Dark logo"
           value={settings.logoDark}
-          folder="branding"
+          folder="misc"
           onChange={(url) => patch("logoDark", url)}
         />
         <ImageUploader
           label="Favicon"
           value={settings.favicon}
-          folder="branding"
+          folder="misc"
           onChange={(url) => patch("favicon", url)}
         />
       </section>

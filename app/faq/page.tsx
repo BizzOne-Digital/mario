@@ -5,25 +5,29 @@ import { PageHero } from "@/components/PageHero";
 import { BUSINESS } from "@/lib/constants";
 import { getPublishedFaqs, getSettings } from "@/lib/data";
 import { PAGE_IMAGES } from "@/lib/media";
+import { getPageContent, pageMetadata } from "@/lib/page-content";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata("faq", {
   title: "FAQ",
   description:
     "Frequently asked questions about Express Glass estimates, appointments, installation, and repairs.",
-};
+});
+}
 
 export default async function FaqPage() {
   const [faqs, settings] = await Promise.all([getPublishedFaqs(), getSettings()]);
   const imgs = PAGE_IMAGES.faq;
+  const content = await getPageContent("faq");
 
   return (
     <main>
       <PageHero
-        image={imgs.hero}
-        imageAlt="Express Glass FAQ"
-        eyebrow="Help"
-        title="Frequently Asked Questions"
-        subtitle="Browse by category or search by keyword. Need something specific? Call or use the contact form."
+        image={content.image("hero", "image", imgs.hero)}
+        imageAlt={content.text("hero", "imageAlt")}
+        eyebrow={content.text("hero", "eyebrow")}
+        title={content.text("hero", "heading")}
+        subtitle={content.text("hero", "subheading")}
         ctas={[
           { href: "/contact", label: "Contact Us" },
           { href: "/contact", label: "Request Estimate", variant: "secondary" },

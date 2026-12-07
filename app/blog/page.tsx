@@ -6,24 +6,28 @@ import { PageHero } from "@/components/PageHero";
 import { BUSINESS } from "@/lib/constants";
 import { getPublishedBlogPosts } from "@/lib/data";
 import { PAGE_IMAGES } from "@/lib/media";
+import { getPageContent, pageMetadata } from "@/lib/page-content";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata("blog", {
   title: "Blog",
   description: "Glass care, replacement, and design tips from Express Glass in Riverside, CA.",
-};
+});
+}
 
 export default async function BlogPage() {
   const posts = (await getPublishedBlogPosts()).slice(0, 4);
   const imgs = PAGE_IMAGES.blog;
+  const content = await getPageContent("blog");
 
   return (
     <main>
       <PageHero
-        image={imgs.hero}
-        imageAlt="Express Glass blog"
-        eyebrow="Insights"
-        title="Blog"
-        subtitle="Practical guidance on shower doors, windows, and glass care for Riverside-area homes and businesses."
+        image={content.image("hero", "image", imgs.hero)}
+        imageAlt={content.text("hero", "imageAlt")}
+        eyebrow={content.text("hero", "eyebrow")}
+        title={content.text("hero", "heading")}
+        subtitle={content.text("hero", "subheading")}
         ctas={[
           { href: "/contact", label: "Request Estimate" },
           { href: "/services", label: "Browse Services", variant: "secondary" },

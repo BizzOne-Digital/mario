@@ -169,7 +169,7 @@ export default function AdminBlogEditorPage() {
             <ImageUploader
               label="Featured image"
               value={post.featuredImage}
-              folder="blogs"
+              folder="pages"
               onChange={(url) => patch("featuredImage", url)}
             />
           </div>

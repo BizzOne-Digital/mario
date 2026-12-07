@@ -10,6 +10,9 @@ export type EditableSection = Omit<
 > & {
   _id?: string;
   pageSlug?: string;
+  /** Set for pages with a fixed layout: what the section controls and which fields it uses. */
+  hint?: string;
+  fields?: string[];
 };
 
 function emptySection(order: number): EditableSection {
@@ -87,6 +90,95 @@ function StringListEditor({
   );
 }
 
+const inputCls =
+  "mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 outline-none focus:border-cyan-500";
+
+/** Fixed-layout page: one simple card per section, showing only the fields that appear on the site. */
+function FixedSectionCard({
+  section,
+  onPatch,
+}: {
+  section: EditableSection;
+  onPatch: (patch: Partial<EditableSection>) => void;
+}) {
+  const has = (f: string) => section.fields?.includes(f);
+  return (
+    <article className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+      <div className="mb-1 flex items-center gap-2">
+        <span className="rounded bg-slate-800 px-2 py-1 font-mono text-xs text-slate-300">{section.key}</span>
+      </div>
+      {section.hint ? <p className="mb-4 text-xs text-slate-400">{section.hint}</p> : null}
+      <div className="grid gap-3 md:grid-cols-2">
+        {has("eyebrow") ? (
+          <label className="block text-sm text-slate-300">
+            Small label above heading
+            <input value={section.eyebrow} onChange={(e) => onPatch({ eyebrow: e.target.value })} className={inputCls} />
+          </label>
+        ) : null}
+        {has("heading") ? (
+          <label className="block text-sm text-slate-300">
+            Heading
+            <textarea rows={section.heading.includes("\n") ? 2 : 1} value={section.heading} onChange={(e) => onPatch({ heading: e.target.value })} className={inputCls} />
+          </label>
+        ) : null}
+        {has("subheading") ? (
+          <label className="block text-sm text-slate-300 md:col-span-2">
+            Text under heading
+            <textarea rows={3} value={section.subheading} onChange={(e) => onPatch({ subheading: e.target.value })} className={inputCls} />
+          </label>
+        ) : null}
+        {section.paragraphs.map((text, i) => (
+          <label key={i} className="block text-sm text-slate-300 md:col-span-2">
+            {section.paragraphs.length > 1 ? `Paragraph ${i + 1}` : "Paragraph"}
+            <textarea
+              rows={3}
+              value={text}
+              onChange={(e) => onPatch({ paragraphs: section.paragraphs.map((p, j) => (j === i ? e.target.value : p)) })}
+              className={inputCls}
+            />
+          </label>
+        ))}
+        {has("ctaText") ? (
+          <label className="block text-sm text-slate-300">
+            Button / link text
+            <input value={section.ctaText} onChange={(e) => onPatch({ ctaText: e.target.value })} className={inputCls} />
+          </label>
+        ) : null}
+        {has("ctaUrl") ? (
+          <label className="block text-sm text-slate-300">
+            Button / link address
+            <input value={section.ctaUrl} onChange={(e) => onPatch({ ctaUrl: e.target.value })} className={inputCls} />
+          </label>
+        ) : null}
+      </div>
+      {has("image") || has("backgroundImage") ? (
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {has("image") ? (
+            <ImageUploader
+              label="Image"
+              value={section.image}
+              alt={section.imageAlt}
+              folder="pages"
+              onChange={(image) => onPatch({ image })}
+              onAltChange={has("imageAlt") ? (imageAlt) => onPatch({ imageAlt }) : undefined}
+            />
+          ) : null}
+          {has("backgroundImage") ? (
+            <ImageUploader
+              label="Background image"
+              value={section.backgroundImage}
+              alt={!has("image") ? section.imageAlt : undefined}
+              folder="pages"
+              onChange={(backgroundImage) => onPatch({ backgroundImage })}
+              onAltChange={!has("image") && has("imageAlt") ? (imageAlt) => onPatch({ imageAlt }) : undefined}
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
 export function SectionEditor({
   sections,
   onChange,
@@ -112,6 +204,16 @@ export function SectionEditor({
 
   function remove(index: number) {
     onChange(sections.filter((_, i) => i !== index).map((s, i) => ({ ...s, order: i })));
+  }
+
+  if (sections.length > 0 && sections.every((s) => s.fields)) {
+    return (
+      <div className="space-y-4">
+        {sections.map((section, index) => (
+          <FixedSectionCard key={section.key} section={section} onPatch={(patch) => updateAt(index, patch)} />
+        ))}
+      </div>
+    );
   }
 
   return (

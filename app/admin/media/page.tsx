@@ -5,6 +5,7 @@ import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { useToast } from "@/components/admin/Toast";
+import { shrinkIfNeeded } from "@/components/admin/ImageUploader";
 import { adminFetch, formatDate, idOf } from "@/lib/admin-client";
 import type { MediaAssetDoc } from "@/lib/types";
 
@@ -47,8 +48,8 @@ export default function AdminMediaPage() {
     setUploading(true);
     try {
       const form = new FormData();
-      form.append("file", file);
-      form.append("folder", "media");
+      form.append("file", await shrinkIfNeeded(file));
+      form.append("folder", "misc");
       form.append("alt", alt);
       await adminFetch<UploadResponse>("/api/upload", {
         method: "POST",

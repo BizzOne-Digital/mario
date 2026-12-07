@@ -241,7 +241,7 @@ export default function AdminServiceEditPage() {
               label="Main image"
               value={service.mainImage}
               alt={service.imageAlt}
-              folder="services"
+              folder="products"
               onChange={(url) => patch("mainImage", url)}
               onAltChange={(alt) => patch("imageAlt", alt)}
             />
@@ -266,7 +266,7 @@ export default function AdminServiceEditPage() {
               <ImageUploader
                 label="Hero background"
                 value={service.heroBackground}
-                folder="services"
+                folder="products"
                 onChange={(url) => patch("heroBackground", url)}
               />
             </div>
@@ -581,7 +581,7 @@ export default function AdminServiceEditPage() {
                     label="Section image"
                     value={section.image}
                     alt={section.imageAlt}
-                    folder="services"
+                    folder="products"
                     onChange={(url) => {
                       const next = [...detailSections];
                       next[i] = { ...next[i], image: url };

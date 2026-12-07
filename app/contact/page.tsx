@@ -6,31 +6,35 @@ import { CtaBand } from "@/components/CtaBand";
 import { BUSINESS } from "@/lib/constants";
 import { getSettings } from "@/lib/data";
 import { PAGE_IMAGES } from "@/lib/media";
+import { getPageContent, pageMetadata } from "@/lib/page-content";
 import { AREAS } from "@/lib/site-content";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata("contact", {
   title: "Contact",
   description:
     "Contact Express Glass for fully mobile glass service in Riverside, CA. Call (951) 371-2601.",
-};
+});
+}
 
 export default async function ContactPage() {
   const settings = await getSettings();
   const emailDisplay = BUSINESS.email;
   const areas = settings.serviceAreas?.length ? settings.serviceAreas : AREAS;
   const imgs = PAGE_IMAGES.contact;
+  const content = await getPageContent("contact");
 
   return (
     <main>
       <section className="relative overflow-hidden bg-navy pt-32 pb-16 md:pb-20">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(127,215,234,0.14),transparent_50%)]" />
         <div className="container-eg relative z-10 px-4 text-center md:px-6">
-          <p className="text-xs tracking-[0.2em] text-glass uppercase sm:text-sm">Get in touch</p>
+          <p className="text-xs tracking-[0.2em] text-glass uppercase sm:text-sm">{content.text("hero", "eyebrow")}</p>
           <h1 className="mx-auto mt-2 max-w-3xl font-display text-[2rem] leading-tight text-frost sm:text-4xl md:text-5xl lg:text-6xl">
-            Contact Express Glass
+            {content.text("hero", "heading")}
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-frost/85 sm:text-lg md:text-xl">
-            Fully mobile service — call for the fastest response, or send a message with your project details.
+            {content.text("hero", "subheading")}
           </p>
           <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap">
             <a

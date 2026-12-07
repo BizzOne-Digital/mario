@@ -7,12 +7,15 @@ import { TestimonialSlider } from "@/components/TestimonialSlider";
 import { BUSINESS } from "@/lib/constants";
 import { getApprovedTestimonials, getSettings } from "@/lib/data";
 import { PAGE_IMAGES } from "@/lib/media";
+import { getPageContent, pageMetadata } from "@/lib/page-content";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata("testimonials", {
   title: "Testimonials",
   description:
     "Approved customer testimonials for Express Glass residential and commercial glass services.",
-};
+});
+}
 
 export default async function TestimonialsPage() {
   const [testimonials, settings] = await Promise.all([
@@ -20,15 +23,16 @@ export default async function TestimonialsPage() {
     getSettings(),
   ]);
   const imgs = PAGE_IMAGES.testimonials;
+  const content = await getPageContent("testimonials");
 
   return (
     <main>
       <PageHero
-        image={imgs.hero}
-        imageAlt="Express Glass customer testimonials"
-        eyebrow="Reviews"
-        title="Testimonials"
-        subtitle="Feedback from approved customers. We do not invent public reviews—approved testimonials appear here after admin review."
+        image={content.image("hero", "image", imgs.hero)}
+        imageAlt={content.text("hero", "imageAlt")}
+        eyebrow={content.text("hero", "eyebrow")}
+        title={content.text("hero", "heading")}
+        subtitle={content.text("hero", "subheading")}
         ctas={[
           { href: "/contact", label: "Request Free Estimate" },
           { href: "/contact", label: "Contact", variant: "secondary" },

@@ -9,12 +9,15 @@ import { ServiceCard } from "@/components/ServiceCard";
 import { BUSINESS, PROCESS_STEPS } from "@/lib/constants";
 import { getPublishedFaqs, getPublishedServices, getSettings } from "@/lib/data";
 import { PAGE_IMAGES } from "@/lib/media";
+import { getPageContent, pageMetadata } from "@/lib/page-content";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata("services", {
   title: "Services",
   description:
     "Residential and light commercial glass — showers, windows, doors, and small storefronts — by Express Glass in Riverside, CA.",
-};
+});
+}
 
 export default async function ServicesPage() {
   const [services, faqs, settings] = await Promise.all([
@@ -39,15 +42,16 @@ export default async function ServicesPage() {
     (s) => s.slug.includes("installation") || s.slug.includes("custom"),
   );
   const imgs = PAGE_IMAGES.services;
+  const content = await getPageContent("services");
 
   return (
     <main>
       <PageHero
-        image={imgs.hero}
-        imageAlt="Express Glass residential and light commercial services"
-        eyebrow="Services"
-        title="Glass Services"
-        subtitle={`Shower doors, window and door glass, and small 1st-floor storefront work across ${(settings.serviceAreas || []).slice(0, 4).join(", ") || "Southern California"}.`}
+        image={content.image("hero", "image", imgs.hero)}
+        imageAlt={content.text("hero", "imageAlt")}
+        eyebrow={content.text("hero", "eyebrow")}
+        title={content.text("hero", "heading")}
+        subtitle={content.text("hero", "subheading", `Shower doors, window and door glass, and small 1st-floor storefront work across ${(settings.serviceAreas || []).slice(0, 4).join(", ") || "Southern California"}.`)}
         ctas={[
           { href: "/contact", label: "Request Free Estimate" },
           { href: `tel:${BUSINESS.primaryPhoneTel}`, label: "Call Now", variant: "secondary" },

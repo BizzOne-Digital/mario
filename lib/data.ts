@@ -1,4 +1,5 @@
 import { connectDb } from "@/lib/db";
+import { safeImageUrl } from "@/lib/uploads";
 import {
   DEFAULT_SETTINGS,
   DEFAULT_FAQS,
@@ -33,8 +34,9 @@ import {
 } from "@/models";
 import { BUSINESS, resolveBusinessEmail, type ServiceSlug } from "@/lib/constants";
 
+/** Plain-JSON copy of a DB doc. Legacy "/uploads/..." disk URLs no longer exist, so they become a placeholder. */
 function leanDoc<T>(doc: unknown): T {
-  return JSON.parse(JSON.stringify(doc)) as T;
+  return JSON.parse(JSON.stringify(doc), (_key, value) => safeImageUrl(value)) as T;
 }
 
 async function withDbFallback<T>(fn: () => Promise<T>, fallback: T): Promise<T> {

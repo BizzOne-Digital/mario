@@ -4,14 +4,31 @@ import { BUSINESS } from "@/lib/constants";
 
 type Props = {
   licenseNumber?: string;
+  eyebrow: string;
+  /** Use a new line to split the heading in two. */
+  heading: string;
+  description: string;
+  image: string;
+  imageAlt: string;
+  ctaText: string;
+  ctaUrl: string;
 };
 
-export function HomeHero({ licenseNumber = BUSINESS.licenseNumber }: Props) {
+export function HomeHero({
+  licenseNumber = BUSINESS.licenseNumber,
+  eyebrow,
+  heading,
+  description,
+  image,
+  imageAlt,
+  ctaText,
+  ctaUrl,
+}: Props) {
   return (
     <section className="relative min-h-[100svh] overflow-hidden">
       <Image
-        src="/images/hero-background.png"
-        alt="Express Glass residential and small commercial glass craftsmanship"
+        src={image}
+        alt={imageAlt}
         fill
         priority
         className="object-cover object-center"
@@ -25,28 +42,28 @@ export function HomeHero({ licenseNumber = BUSINESS.licenseNumber }: Props) {
           <div className="mb-4 flex min-w-0 items-center gap-3">
             <span className="h-0.5 w-8 shrink-0 rounded-full bg-[#E4A85D]" aria-hidden />
             <p className="text-[10px] font-semibold tracking-[0.18em] text-[#7FD7EA] uppercase sm:text-[11px] md:text-xs">
-              Riverside&apos;s Trusted Glass Specialists
+              {eyebrow}
             </p>
           </div>
 
           <h1 className="font-display text-[2rem] leading-[1.08] text-white sm:text-4xl md:text-5xl lg:text-6xl xl:text-[4rem]">
-            Clear Craftsmanship.
-            <br />
-            Lasting Results.
+            {heading.split("\n").map((line, i) => (
+              <span key={i} className="block">
+                {line}
+              </span>
+            ))}
           </h1>
 
           <p className="mt-5 max-w-lg text-[0.95rem] leading-relaxed text-white/85 sm:text-base md:text-lg">
-            Custom shower enclosures, window and door glass replacement, mirrors, patio doors, and
-            small 1st-floor storefront glass — licensed mobile glass work across Riverside, Corona, and
-            surrounding Southern California communities.
+            {description}
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link
-              href="/contact"
+              href={ctaUrl}
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#3BA4D6] to-[#5EC8E8] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_12px_32px_rgba(59,164,214,0.4)] transition hover:brightness-105 sm:w-auto sm:px-6"
             >
-              Request a Free Estimate
+              {ctaText}
               <span aria-hidden>›</span>
             </Link>
             <Link

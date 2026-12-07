@@ -22,7 +22,9 @@ function normalizeSections(page: PageDoc): EditableSection[] {
     .slice()
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map((s) => ({
-      _id: String(s._id),
+      _id: s._id ? String(s._id) : undefined,
+      hint: (s as { hint?: string }).hint,
+      fields: (s as { fields?: string[] }).fields,
       key: s.key,
       eyebrow: s.eyebrow ?? "",
       heading: s.heading ?? "",
@@ -53,6 +55,8 @@ export default function AdminPageEditorPage() {
   const [seoDescription, setSeoDescription] = useState("");
   const [ogImage, setOgImage] = useState("");
   const [sections, setSections] = useState<EditableSection[]>([]);
+  // Pages with a fixed layout are always live once saved (no draft state).
+  const fixedLayout = sections.length > 0 && sections.every((s) => s.fields);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,6 +139,7 @@ export default function AdminPageEditorPage() {
           <Link href="/admin/pages" className="text-sm text-slate-400 hover:text-slate-200">
             Back
           </Link>
+          {fixedLayout ? null : (
           <button
             type="button"
             disabled={saving || loading}
@@ -143,6 +148,7 @@ export default function AdminPageEditorPage() {
           >
             Save draft
           </button>
+          )}
           <button
             type="button"
             disabled={saving || loading}
@@ -150,7 +156,7 @@ export default function AdminPageEditorPage() {
             className="inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-3 py-1.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Publish
+            {fixedLayout ? "Save changes" : "Publish"}
           </button>
         </div>
       }
@@ -168,6 +174,7 @@ export default function AdminPageEditorPage() {
                 className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 outline-none focus:border-cyan-500"
               />
             </label>
+            {fixedLayout ? null : (
             <label className="block text-sm text-slate-300">
               Status
               <select
@@ -179,6 +186,7 @@ export default function AdminPageEditorPage() {
                 <option value="published">Published</option>
               </select>
             </label>
+            )}
             <label className="block text-sm text-slate-300">
               SEO title
               <input

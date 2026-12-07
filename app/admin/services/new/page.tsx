@@ -105,7 +105,7 @@ export default function AdminNewServicePage() {
           label="Main image"
           value={mainImage}
           alt={imageAlt}
-          folder="services"
+          folder="products"
           onChange={setMainImage}
           onAltChange={setImageAlt}
         />

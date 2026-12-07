@@ -1,263 +1,143 @@
-import { createHash, randomBytes } from "crypto";
-import { promises as fs } from "fs";
-import path from "path";
-import sharp from "sharp";
-import type { UploadResult } from "@/lib/types";
+import { randomBytes } from "crypto";
+import { connectDb } from "@/lib/db";
+import { StoredUpload } from "@/models";
 
-const ALLOWED_MIMES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
+/**
+ * Serverless-safe image storage. Files are stored as binary in MongoDB
+ * (collection StoredUpload) and served through /api/uploads/[folder]/[filename].
+ * Nothing is ever written to the local disk.
+ */
+
+export const UPLOAD_FOLDERS = ["products", "gallery", "pages", "misc"] as const;
+export type UploadFolder = (typeof UPLOAD_FOLDERS)[number];
+
+export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+export const UPLOAD_URL_PREFIX = "/api/uploads/";
+export const PLACEHOLDER_IMAGE = "/images/placeholder.svg";
 
 const MIME_TO_EXT: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-  "image/gif": ".gif",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
 };
 
-const BLOCKED_EXTENSIONS = new Set([
-  ".exe",
-  ".bat",
-  ".cmd",
-  ".com",
-  ".msi",
-  ".scr",
-  ".js",
-  ".mjs",
-  ".cjs",
-  ".ts",
-  ".tsx",
-  ".jsx",
-  ".php",
-  ".py",
-  ".sh",
-  ".ps1",
-  ".vbs",
-  ".jar",
-  ".dll",
-  ".html",
-  ".htm",
-  ".svg",
-]);
-
-const MAX_DIMENSION = 2000;
-
-export interface StorageAdapter {
-  save(buffer: Buffer, folder: string, filename: string): Promise<string>;
-  delete(relativeUrl: string): Promise<void>;
-  exists(relativeUrl: string): Promise<boolean>;
+export function isUploadFolder(value: unknown): value is UploadFolder {
+  return typeof value === "string" && (UPLOAD_FOLDERS as readonly string[]).includes(value);
 }
 
-function getUploadsRoot(): string {
-  const configured = process.env.UPLOADS_DIRECTORY || "public/uploads";
-  if (path.isAbsolute(configured)) {
-    return configured;
-  }
-  return path.join(/* turbopackIgnore: true */ process.cwd(), configured);
-}
-
-function getMaxUploadBytes(): number {
-  const mb = Number(process.env.MAX_UPLOAD_SIZE_MB || "10");
-  const safeMb = Number.isFinite(mb) && mb > 0 ? mb : 10;
-  return safeMb * 1024 * 1024;
-}
-
-function sanitizeFolder(folder: string): string {
-  const cleaned = folder
-    .replace(/\\/g, "/")
-    .split("/")
-    .filter((segment) => segment && segment !== "." && segment !== "..")
-    .join("/");
-  if (!cleaned || cleaned.includes("\0")) {
-    throw new Error("Invalid upload folder.");
-  }
-  return cleaned;
-}
-
-function createSafeFilename(originalName: string, mime: string): string {
-  const ext = MIME_TO_EXT[mime];
-  if (!ext) {
-    throw new Error("Unsupported file type.");
-  }
-
-  const base = path
-    .basename(originalName)
-    .replace(/\.[^.]+$/, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9-_]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
-
-  const hash = createHash("sha256")
-    .update(randomBytes(16))
-    .digest("hex")
-    .slice(0, 12);
-
-  return `${base || "image"}-${hash}${ext}`;
-}
-
-function assertSafeRelativePath(relativeUrl: string, root: string): string {
-  const normalized = relativeUrl.replace(/^\/+/, "").replace(/\\/g, "/");
-  if (
-    normalized.includes("..") ||
-    normalized.includes("\0") ||
-    path.isAbsolute(normalized)
-  ) {
-    throw new Error("Invalid file path.");
-  }
-
-  const absolute = path.resolve(process.cwd(), "public", normalized);
-  const publicRoot = path.resolve(process.cwd(), "public");
-  if (!absolute.startsWith(publicRoot + path.sep) && absolute !== publicRoot) {
-    throw new Error("Path traversal detected.");
-  }
-
-  const uploadsRoot = root;
-  if (!absolute.startsWith(uploadsRoot + path.sep) && absolute !== uploadsRoot) {
-    // Allow delete/exists only under uploads root
-    if (!absolute.startsWith(uploadsRoot)) {
-      throw new Error("File is outside uploads directory.");
-    }
-  }
-
-  return absolute;
-}
-
-export class LocalFilesystemAdapter implements StorageAdapter {
-  private readonly root: string;
-
-  constructor(root = getUploadsRoot()) {
-    this.root = root;
-  }
-
-  async save(buffer: Buffer, folder: string, filename: string): Promise<string> {
-    const safeFolder = sanitizeFolder(folder);
-    const dir = path.join(this.root, safeFolder);
-    await fs.mkdir(dir, { recursive: true });
-
-    const safeName = path.basename(filename);
-    if (safeName !== filename || safeName.includes("..")) {
-      throw new Error("Invalid filename.");
-    }
-
-    const ext = path.extname(safeName).toLowerCase();
-    if (BLOCKED_EXTENSIONS.has(ext)) {
-      throw new Error("Executable or disallowed file type.");
-    }
-
-    const absolute = path.join(dir, safeName);
-    if (!absolute.startsWith(dir + path.sep)) {
-      throw new Error("Path traversal detected.");
-    }
-
-    await fs.writeFile(absolute, buffer);
-
-    const relativeFromPublic = path
-      .relative(path.join(process.cwd(), "public"), absolute)
-      .split(path.sep)
-      .join("/");
-
-    return `/${relativeFromPublic}`;
-  }
-
-  async delete(relativeUrl: string): Promise<void> {
-    const absolute = assertSafeRelativePath(relativeUrl, this.root);
-    try {
-      await fs.unlink(absolute);
-    } catch (error) {
-      const err = error as NodeJS.ErrnoException;
-      if (err.code !== "ENOENT") {
-        throw error;
-      }
-    }
-  }
-
-  async exists(relativeUrl: string): Promise<boolean> {
-    const absolute = assertSafeRelativePath(relativeUrl, this.root);
-    try {
-      await fs.access(absolute);
-      return true;
-    } catch {
+/** Verify the file bytes really are the image type the browser claimed. */
+function matchesSignature(buf: Buffer, mime: string): boolean {
+  switch (mime) {
+    case "image/jpeg":
+      return buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    case "image/png":
+      return buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    case "image/gif":
+      return buf.length > 6 && ["GIF87a", "GIF89a"].includes(buf.subarray(0, 6).toString("ascii"));
+    case "image/webp":
+      return (
+        buf.length > 12 &&
+        buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+        buf.subarray(8, 12).toString("ascii") === "WEBP"
+      );
+    default:
       return false;
-    }
   }
 }
 
-let defaultAdapter: StorageAdapter | null = null;
-
-export function getStorageAdapter(): StorageAdapter {
-  if (!defaultAdapter) {
-    defaultAdapter = new LocalFilesystemAdapter();
-  }
-  return defaultAdapter;
-}
-
-export function setStorageAdapter(adapter: StorageAdapter): void {
-  defaultAdapter = adapter;
-}
-
-export async function processAndSaveUpload(
-  file: {
-    buffer: Buffer;
-    mimetype: string;
-    originalname: string;
-    size?: number;
-  },
-  folder: string,
-  adapter: StorageAdapter = getStorageAdapter(),
-): Promise<UploadResult> {
-  const mime = file.mimetype.toLowerCase();
-  if (!ALLOWED_MIMES.has(mime)) {
-    throw new Error("Only JPEG, PNG, WebP, and GIF images are allowed.");
-  }
-
-  const size = file.size ?? file.buffer.length;
-  if (size > getMaxUploadBytes()) {
-    throw new Error(`File exceeds max upload size of ${process.env.MAX_UPLOAD_SIZE_MB || "10"}MB.`);
-  }
-
-  const originalExt = path.extname(file.originalname).toLowerCase();
-  if (BLOCKED_EXTENSIONS.has(originalExt)) {
-    throw new Error("Executable or disallowed file type.");
-  }
-
-  const filename = createSafeFilename(file.originalname, mime);
-  const safeFolder = sanitizeFolder(folder);
-
-  let pipeline = sharp(file.buffer, { animated: mime === "image/gif" }).rotate();
-  const metadata = await pipeline.metadata();
-
-  const width = metadata.width ?? 0;
-  const height = metadata.height ?? 0;
-  if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
-    pipeline = pipeline.resize({
-      width: MAX_DIMENSION,
-      height: MAX_DIMENSION,
-      fit: "inside",
-      withoutEnlargement: true,
+// autoIndex is off in production, so make sure the unique (folder, filename) index exists.
+let indexesReady: Promise<unknown> | null = null;
+function ensureIndexes() {
+  if (!indexesReady) {
+    indexesReady = StoredUpload.createIndexes().catch((err: unknown) => {
+      indexesReady = null;
+      console.warn("[uploads] index creation failed", err);
     });
   }
+  return indexesReady;
+}
 
-  const resizedBuffer = await pipeline.toBuffer();
-  const resizedMeta = await sharp(resizedBuffer).metadata();
+export interface SavedUpload {
+  url: string;
+  filename: string;
+  size: number;
+  folder: UploadFolder;
+  mimeType: string;
+}
 
-  const url = await adapter.save(resizedBuffer, safeFolder, filename);
+export async function saveUpload(input: {
+  buffer: Buffer;
+  mimeType: string;
+  folder: string;
+}): Promise<SavedUpload> {
+  if (!isUploadFolder(input.folder)) {
+    throw new Error("Invalid upload folder.");
+  }
+  const mimeType = input.mimeType.toLowerCase();
+  const ext = MIME_TO_EXT[mimeType];
+  if (!ext) {
+    throw new Error("Only JPEG, PNG, WebP, and GIF images are allowed.");
+  }
+  if (input.buffer.length === 0) {
+    throw new Error("The file is empty.");
+  }
+  if (input.buffer.length > MAX_UPLOAD_BYTES) {
+    throw new Error("File is too large. Maximum size is 8MB.");
+  }
+  if (!matchesSignature(input.buffer, mimeType)) {
+    throw new Error("File content does not match the selected image type.");
+  }
 
-  const webpName = filename.replace(/\.[^.]+$/, ".webp");
-  const webpBuffer = await sharp(resizedBuffer).webp({ quality: 82 }).toBuffer();
-  const webpUrl = await adapter.save(webpBuffer, safeFolder, webpName);
+  const filename = `${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
+  await connectDb();
+  await ensureIndexes();
+  await StoredUpload.create({
+    folder: input.folder,
+    filename,
+    mimeType,
+    size: input.buffer.length,
+    data: input.buffer,
+  });
 
   return {
-    url,
-    webpUrl,
-    width: resizedMeta.width ?? width,
-    height: resizedMeta.height ?? height,
-    size: resizedBuffer.length,
-    mime,
+    url: `${UPLOAD_URL_PREFIX}${input.folder}/${filename}`,
     filename,
+    size: input.buffer.length,
+    folder: input.folder,
+    mimeType,
   };
+}
+
+/** Parses "/api/uploads/<folder>/<filename>" into its parts, or null if it is not one. */
+export function parseUploadUrl(url: string): { folder: UploadFolder; filename: string } | null {
+  if (typeof url !== "string" || !url.startsWith(UPLOAD_URL_PREFIX)) return null;
+  const parts = url.slice(UPLOAD_URL_PREFIX.length).split("?")[0].split("/");
+  if (parts.length !== 2) return null;
+  const [folder, filename] = parts;
+  if (!isUploadFolder(folder) || !isSafeFilename(filename)) return null;
+  return { folder, filename };
+}
+
+export function isSafeFilename(filename: string): boolean {
+  return /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(filename) && !filename.includes("..");
+}
+
+/** Deletes the stored binary if the URL points at /api/uploads/**. Returns true if a document was removed. */
+export async function deleteUploadByUrl(url: string | undefined | null): Promise<boolean> {
+  if (!url) return false;
+  const parsed = parseUploadUrl(url);
+  if (!parsed) return false;
+  await connectDb();
+  const result = await StoredUpload.deleteOne(parsed);
+  return result.deletedCount > 0;
+}
+
+/** Legacy "/uploads/..." files lived on local disk and no longer exist after deploy. */
+export function isLegacyUploadUrl(url: unknown): boolean {
+  return typeof url === "string" && url.startsWith("/uploads/");
+}
+
+export function safeImageUrl<T>(url: T): T | string {
+  return isLegacyUploadUrl(url) ? PLACEHOLDER_IMAGE : url;
 }

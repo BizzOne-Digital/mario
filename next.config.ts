@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
     dangerouslyAllowSVG: true,
     contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+    // Uploaded images are served from MongoDB via /api/uploads/**.
+    // Defining localPatterns restricts local images, so public/ folders are listed too.
+    localPatterns: [
+      { pathname: "/api/uploads/**" },
+      { pathname: "/images/**" },
+      { pathname: "/logos/**" },
+    ],
     remotePatterns: [
       {
         protocol: "https",

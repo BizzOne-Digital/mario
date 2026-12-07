@@ -5,7 +5,7 @@ import {
   jsonOk,
   requireAdminSession,
 } from "@/lib/api";
-import { getStorageAdapter } from "@/lib/uploads";
+import { deleteUploadByUrl } from "@/lib/uploads";
 import { MediaAsset } from "@/models";
 
 export async function GET(request: Request) {
@@ -43,12 +43,8 @@ export async function DELETE(request: Request) {
   const asset = await MediaAsset.findByIdAndDelete(id).lean();
   if (!asset) return jsonError("Media asset not found", 404);
 
-  const adapter = getStorageAdapter();
   try {
-    await adapter.delete(asset.url);
-    if (asset.webpUrl) {
-      await adapter.delete(asset.webpUrl);
-    }
+    await deleteUploadByUrl(asset.url);
   } catch (error) {
     console.warn("[media] file delete warning", error);
   }

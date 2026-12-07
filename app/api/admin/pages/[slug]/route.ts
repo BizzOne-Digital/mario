@@ -7,10 +7,29 @@ import {
   requireAdminSession,
 } from "@/lib/api";
 import { revalidatePage } from "@/lib/revalidate";
+import { getEditableSections } from "@/lib/page-content";
+import { PAGE_DEFAULTS } from "@/lib/page-defaults";
 import { pageUpdateSchema } from "@/lib/validations";
 import { Page, PageSection } from "@/models";
 
 type RouteContext = { params: Promise<{ slug: string }> };
+
+/** Pages listed in the registry are created on demand so they can always be edited. */
+async function ensureRegisteredPage(slug: string) {
+  const def = PAGE_DEFAULTS[slug];
+  if (!def) return;
+  await Page.updateOne(
+    { slug },
+    { $setOnInsert: { slug, title: def.title, status: "published" } },
+    { upsert: true },
+  );
+}
+
+/** For registered pages the editor shows the fixed list of sections (saved values over defaults). */
+async function withRegistrySections<T extends object>(slug: string, page: T) {
+  const sections = await getEditableSections(slug);
+  return sections ? { ...page, sections } : page;
+}
 
 export async function GET(_request: Request, context: RouteContext) {
   const auth = await requireAdminSession();
@@ -18,11 +37,12 @@ export async function GET(_request: Request, context: RouteContext) {
 
   const { slug } = await context.params;
   await connectDb();
+  await ensureRegisteredPage(slug);
 
   const page = await Page.findOne({ slug }).populate("sections").lean();
   if (!page) return jsonError("Page not found", 404);
 
-  return jsonOk({ page });
+  return jsonOk({ page: await withRegistrySections(slug, page) });
 }
 
 export async function PUT(request: Request, context: RouteContext) {
@@ -34,6 +54,7 @@ export async function PUT(request: Request, context: RouteContext) {
   if ("response" in parsed) return parsed.response;
 
   await connectDb();
+  await ensureRegisteredPage(slug);
 
   const existing = await Page.findOne({ slug });
   if (!existing) return jsonError("Page not found", 404);
@@ -79,5 +100,5 @@ export async function PUT(request: Request, context: RouteContext) {
 
   const page = await Page.findOne({ slug }).populate("sections").lean();
   revalidatePage(slug);
-  return jsonOk({ page });
+  return jsonOk({ page: page ? await withRegistrySections(slug, page) : page });
 }

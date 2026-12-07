@@ -332,6 +332,18 @@ const MediaAssetSchema = new Schema(
   { timestamps: true },
 );
 
+const StoredUploadSchema = new Schema(
+  {
+    folder: { type: String, required: true },
+    filename: { type: String, required: true },
+    mimeType: { type: String, required: true },
+    size: { type: Number, required: true },
+    data: { type: Buffer, required: true },
+  },
+  { timestamps: true },
+);
+StoredUploadSchema.index({ folder: 1, filename: 1 }, { unique: true });
+
 const SiteSettingsSchema = new Schema(
   {
     businessName: { type: String, default: "Express Glass" },
@@ -426,5 +438,7 @@ export const EstimateRequest =
 export const BlogPost = models.BlogPost || model("BlogPost", BlogPostSchema);
 export const BlogCategory = models.BlogCategory || model("BlogCategory", BlogCategorySchema);
 export const MediaAsset = models.MediaAsset || model("MediaAsset", MediaAssetSchema);
+export const StoredUpload =
+  models.StoredUpload || model("StoredUpload", StoredUploadSchema);
 export const SiteSettings = models.SiteSettings || model("SiteSettings", SiteSettingsSchema);
 export const ActivityLog = models.ActivityLog || model("ActivityLog", ActivityLogSchema);
