@@ -15,6 +15,7 @@ import {
   Newspaper,
   Settings,
   Wrench,
+  KeyRound,
   LogOut,
   X,
   type LucideIcon,
@@ -32,6 +33,7 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin/media", label: "Media", icon: FolderOpen },
   { href: "/admin/blogs", label: "Blogs", icon: Newspaper },
   { href: "/admin/settings", label: "Settings", icon: Settings },
+  { href: "/admin/account", label: "Account", icon: KeyRound },
 ];
 
 function isActive(pathname: string, href: string): boolean {
