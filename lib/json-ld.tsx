@@ -1,3 +1,4 @@
+import { getSiteUrl } from "@/lib/site-url";
 import { BUSINESS, resolveBusinessEmail } from "@/lib/constants";
 import type { SiteSettingsDoc } from "@/lib/types";
 
@@ -29,7 +30,7 @@ export function localBusinessJsonLd(settings: SettingsLike) {
     ...(settings.faxPhone?.trim() || BUSINESS.faxPhone
       ? { faxNumber: settings.faxPhone?.trim() || BUSINESS.faxPhone }
       : {}),
-    url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+    url: getSiteUrl(),
     ...(street
       ? {
           address: {

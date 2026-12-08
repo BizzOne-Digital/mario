@@ -1,3 +1,4 @@
+import { getSiteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import "./globals.css";
@@ -28,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description:
       settings.defaultSeo?.description ||
       "A trusted glass company in Riverside, CA for residential and commercial glass services.",
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+    metadataBase: new URL(getSiteUrl()),
     openGraph: {
       title: settings.defaultSeo?.title || "Express Glass",
       description: settings.defaultSeo?.description || "",
